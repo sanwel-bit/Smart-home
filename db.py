@@ -1,6 +1,8 @@
 import sqlite3
+from pathlib import Path
 
-DB_NAME = "smarthome.db"
+BASE_DIR = Path(__file__).resolve().parent
+DB_NAME = BASE_DIR / "smarthome.db"
 
 
 def get_connection() -> sqlite3.Connection:
@@ -37,17 +39,16 @@ def init_db() -> None:
             )
         """)
 
-        # НАСТРОЙКА:Стартовый список кнопок на экране
-        # Формат: ("Название кнопки", "Помещение", 0 или 1 — выкл/вкл по умолчанию).
-       
+        # НАСТРОЙКА: Устройства из приложения SmartLife отца
         count = conn.execute("SELECT COUNT(*) FROM devices").fetchone()[0]
         if count == 0:
             conn.executemany(
                 "INSERT INTO devices (name, room, is_on) VALUES (?, ?, ?)",
                 [
-                    ("Котёл отопления", "Котельная", 1),
-                    ("Свет во дворе", "Улица", 0),
-                    ("Тёплый пол", "Гараж", 0),
-                    ("Ворота / Насос", "Участок", 0),
+                    ("ОТОПЛЕНИЕ ДОМА", "Дом", 1),
+                    ("СВЕТ УЛИЦА", "Улица", 0),
+                    ("САУНА", "Сауна", 0),
+                    ("Гирлянда улица", "Улица", 1),
                 ],
             )
+        conn.commit()

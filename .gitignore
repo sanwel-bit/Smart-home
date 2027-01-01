@@ -1,4 +1,8 @@
-smarthome.db
+venv/
+python/
 __pycache__/
-*.pyc
+*.db
 .env
+devices.json
+tinytuya.json
+snapshot.json
