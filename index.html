@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- НАСТРОЙКА: Заголовок вкладки браузера -->
+    <title>Управление домом</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background: #111315; color: #f0f2f5; padding: 20px; max-width: 900px; margin: 0 auto; }
+        h1 { font-size: 1.6rem; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        h2 { font-size: 1.1rem; color: #9aa0a6; text-transform: uppercase; letter-spacing: 0.5px; margin: 28px 0 12px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+        .device-btn { background: #1e2124; border: 2px solid #2c3035; border-radius: 16px; padding: 18px; text-align: left; cursor: pointer; transition: 0.15s; color: inherit; }
+        .device-btn:active { transform: scale(0.97); }
+        /* НАСТРОЙКА: Цвет активной (включённой) кнопки */
+        .device-btn.active { background: #143625; border-color: #2ea043; }
+        .dev-status { font-size: 0.85rem; font-weight: bold; margin-bottom: 8px; color: #8b949e; }
+        .device-btn.active .dev-status { color: #3fb950; }
+        .dev-name { font-size: 1.15rem; font-weight: 600; margin-bottom: 4px; }
+        .dev-room { font-size: 0.85rem; color: #8b949e; }
+        .card { background: #1e2124; border: 1px solid #2c3035; border-radius: 16px; padding: 18px; }
+        .room { font-size: 1rem; color: #58a6ff; font-weight: 600; margin-bottom: 8px; }
+        .metric { font-size: 2.1rem; font-weight: 700; }
+        .alert { color: #f85149; }
+        .sub { color: #8b949e; font-size: 0.85rem; margin-top: 6px; }
+        .log { background: #1e2124; border-radius: 16px; padding: 14px 18px; border: 1px solid #2c3035; }
+        .log-item { padding: 10px 0; border-bottom: 1px solid #2c3035; display: flex; justify-content: space-between; gap: 12px; font-size: 0.95rem; }
+        .log-item:last-child { border-bottom: none; }
+        .warn { color: #d29922; }
+        .test-btn { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>
+        <!-- НАСТРОЙКА: Главный заголовок на странице -->
+        <span>🏠 Дом</span>
+        <!-- НАСТРОЙКА: Кнопку "Тест датчика" можно удалить, когда подключишь реальные датчики -->
+        <button class="test-btn" onclick="sendTest()">Тест датчика</button>
+    </h1>
+
+    <h2>Управление</h2>
+    <div class="grid" id="devices">Загрузка...</div>
+
+    <h2>Температура и влажность</h2>
+    <div class="grid" id="rooms">Нет данных с датчиков</div>
+
+    <h2>Последние события</h2>
+    <div class="log" id="events">Событий пока нет</div>
+
+    <script>
+        // НАСТРОЙКА: Порог (в градусах), ниже которого цифра температуры красится в красный
+        const ALERT_TEMP = 18;
+
+        async function loadDashboard() {
+            try {
+                const res = await fetch('/api/dashboard');
+                const data = await res.json();
+
+                document.getElementById('devices').innerHTML = data.devices.map(d => `
+                    <button class="device-btn ${d.is_on ? 'active' : ''}" onclick="toggleDevice(${d.id})">
+                        <div class="dev-status">${d.is_on ? '● ВКЛЮЧЕНО' : '○ ВЫКЛЮЧЕНО'}</div>
+                        <div class="dev-name">${d.name}</div>
+                        <div class="dev-room">${d.room}</div>
+                    </button>
+                `).join('');
+
+                if (data.rooms.length) {
+                    document.getElementById('rooms').innerHTML = data.rooms.map(r => `
+                        <div class="card">
+                            <div class="room">${r.room}</div>
+                            <div class="metric ${r.temperature < ALERT_TEMP ? 'alert' : ''}">${r.temperature}°C</div>
+                            <div class="sub">Влажность: ${r.humidity}% (ср. ${r.avg_temp}°C)</div>
+                        </div>
+                    `).join('');
+                }
+
+                if (data.events.length) {
+                    document.getElementById('events').innerHTML = data.events.map(e => `
+                        <div class="log-item">
+                            <span class="${e.level === 'warn' ? 'warn' : ''}">${e.message}</span>
+                            <span class="sub">${e.created_at ? e.created_at.slice(11, 16) : ''}</span>
+                        </div>
+                    `).join('');
+                }
+            } catch (err) {
+                console.error('Ошибка обновления:', err);
+            }
+        }
+
+        async function toggleDevice(id) {
+            await fetch(`/api/devices/${id}/toggle`, { method: 'POST' });
+            loadDashboard();
+        }
+
+        async function sendTest() {
+            // НАСТРОЙКА: Список помещений для кнопки "Тест датчика"
+            const rooms = ['Котельная', 'Гараж', 'Баня'];
+            const room = rooms[Math.floor(Math.random() * rooms.length)];
+            const temp = parseFloat((15 + Math.random() * 11).toFixed(1));
+            const hum = Math.floor(40 + Math.random() * 25);
+            await fetch('/api/sensors', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ room, temperature: temp, humidity: hum })
+            });
+            loadDashboard();
+        }
+
+        loadDashboard();
+        // НАСТРОЙКА: 3000 = обновление экрана каждые 3 секунды (в миллисекундах)
+        setInterval(loadDashboard, 3000);
+    </script>
+</body>
+</html>
